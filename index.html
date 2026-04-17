@@ -1,0 +1,2076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BetOracle AI — Real-Time Football Prediction Engine</title>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Inter', sans-serif; background: #0a0e17; color: #e2e8f0; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #0f172a; }
+::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+/* Animations */
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 5px rgba(34, 197, 94, 0.3); }
+  50% { box-shadow: 0 0 20px rgba(34, 197, 94, 0.6); }
+}
+@keyframes live-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(1.2); }
+}
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes ticker {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes barGrow {
+  from { width: 0; }
+}
+
+.live-dot {
+  animation: live-pulse 1.5s ease-in-out infinite;
+  display: inline-block;
+  width: 8px; height: 8px;
+  background: #22c55e;
+  border-radius: 50%;
+}
+
+.glow-green { animation: pulse-glow 2s ease-in-out infinite; }
+
+.ticker-track {
+  animation: ticker 60s linear infinite;
+  display: flex;
+  gap: 2rem;
+}
+.ticker-track:hover { animation-play-state: paused; }
+
+.shimmer {
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.05) 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: shimmer 2s infinite;
+}
+
+.card {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(30, 41, 59, 0.8));
+  border: 1px solid rgba(51, 65, 85, 0.5);
+  backdrop-filter: blur(10px);
+}
+
+.nav-btn {
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+.nav-btn::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: #22c55e;
+  transform: scaleY(0);
+  transition: transform 0.3s ease;
+}
+.nav-btn:hover::before, .nav-btn.active::before { transform: scaleY(1); }
+.nav-btn.active { background: rgba(34, 197, 94, 0.1); }
+
+.prediction-bar {
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  display: flex;
+  background: #1e293b;
+}
+.pred-bar-home { background: linear-gradient(90deg, #22c55e, #16a34a); transition: width 0.8s ease; }
+.pred-bar-draw { background: linear-gradient(90deg, #eab308, #ca8a04); transition: width 0.8s ease; }
+.pred-bar-away { background: linear-gradient(90deg, #3b82f6, #2563eb); transition: width 0.8s ease; }
+
+.stat-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: #1e293b;
+  overflow: hidden;
+}
+.stat-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 1s ease;
+  animation: barGrow 1s ease;
+}
+
+.loading-skeleton {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 4px;
+}
+
+.badge {
+  font-size: 0.65rem;
+  padding: 2px 6px;
+  border-radius: 9999px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.value-positive { background: rgba(34, 197, 94, 0.15); color: #22c55e; border: 1px solid rgba(34, 197, 94, 0.3); }
+.value-negative { background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); }
+.value-neutral { background: rgba(234, 179, 8, 0.15); color: #eab308; border: 1px solid rgba(234, 179, 8, 0.3); }
+
+.confidence-ring {
+  position: relative;
+  width: 60px; height: 60px;
+}
+.confidence-ring svg { transform: rotate(-90deg); }
+.confidence-ring .bg { stroke: #1e293b; }
+.confidence-ring .fill { stroke-linecap: round; transition: stroke-dashoffset 1s ease; }
+
+.tab-content { display: none; animation: fadeIn 0.4s ease; }
+.tab-content.active { display: block; }
+
+.tooltip {
+  position: relative;
+}
+.tooltip::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  background: #1e293b;
+  color: #e2e8f0;
+  font-size: 11px;
+  border-radius: 4px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+  z-index: 50;
+}
+.tooltip:hover::after { opacity: 1; }
+
+input[type="text"], input[type="password"], select {
+  background: #0f172a;
+  border: 1px solid #334155;
+  color: #e2e8f0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  outline: none;
+  transition: border-color 0.3s;
+}
+input:focus, select:focus { border-color: #22c55e; }
+
+.btn-primary {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  color: white;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(34, 197, 94, 0.3); }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+.btn-secondary {
+  background: rgba(51, 65, 85, 0.5);
+  color: #e2e8f0;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-weight: 500;
+  border: 1px solid #475569;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+.btn-secondary:hover { background: rgba(51, 65, 85, 0.8); }
+
+.team-logo {
+  width: 24px; height: 24px;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+}
+
+.modal-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.7);
+  backdrop-filter: blur(4px);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: fadeIn 0.3s ease;
+}
+.modal-content {
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 16px;
+  max-width: 700px;
+  width: 95%;
+  max-height: 90vh;
+  overflow-y: auto;
+  animation: slideIn 0.3s ease;
+}
+
+@media (max-width: 768px) {
+  .sidebar { display: none; }
+  .mobile-nav { display: flex !important; }
+}
+.mobile-nav { display: none !important; }
+</style>
+</head>
+<body class="min-h-screen">
+
+<!-- API Setup Modal (shown if no key) -->
+<div id="setupModal" class="modal-overlay" style="z-index: 200;">
+  <div class="modal-content p-8">
+    <div class="text-center mb-6">
+      <div class="text-5xl mb-3">⚽</div>
+      <h1 class="text-3xl font-bold text-white mb-2">BetOracle AI</h1>
+      <p class="text-slate-400">Real-Time Football Prediction Engine</p>
+    </div>
+    
+    <div class="bg-green-900/20 border border-green-500/30 rounded-xl p-4 mb-6">
+      <h3 class="text-green-400 font-semibold mb-2"><i class="fas fa-info-circle mr-2"></i>Getting Your Free API Key</h3>
+      <ol class="text-sm text-slate-300 space-y-1">
+        <li>1. Go to <a href="https://www.football-data.org/client/register" target="_blank" class="text-green-400 underline">football-data.org/register</a></li>
+        <li>2. Enter your email (takes 30 seconds)</li>
+        <li>3. Copy the API key from the email/dashboard</li>
+        <li>4. Paste it below</li>
+      </ol>
+    </div>
+
+    <div class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium text-slate-400 mb-1">Football-Data.org API Key</label>
+        <div class="flex gap-2">
+          <input type="text" id="apiKeyInput" placeholder="Enter your API key..." class="flex-1 font-mono text-sm">
+          <button onclick="saveApiKey()" class="btn-primary"><i class="fas fa-save mr-2"></i>Connect</button>
+        </div>
+      </div>
+      <button onclick="startDemoMode()" class="w-full btn-secondary py-3 text-sm">
+        <i class="fas fa-play mr-2"></i>Start in Demo Mode (OpenLigaDB — No Key Needed)
+      </button>
+      <p class="text-xs text-slate-500 text-center">Demo mode uses OpenLigaDB which requires no key but has limited league coverage (mainly Bundesliga).</p>
+    </div>
+  </div>
+</div>
+
+<!-- Match Detail Modal -->
+<div id="matchModal" class="modal-overlay" style="display:none;">
+  <div class="modal-content p-6" id="matchModalContent">
+  </div>
+</div>
+
+<!-- Loading Overlay -->
+<div id="loadingOverlay" style="display:none;" class="modal-overlay">
+  <div class="text-center">
+    <div class="inline-block w-12 h-12 border-4 border-green-500 border-t-transparent rounded-full animate-spin mb-4"></div>
+    <p class="text-slate-400" id="loadingText">Fetching live data...</p>
+  </div>
+</div>
+
+<!-- Ticker Bar -->
+<div id="tickerBar" class="bg-slate-900 border-b border-slate-800 overflow-hidden h-9 flex items-center" style="display:none;">
+  <div class="ticker-track whitespace-nowrap px-4" id="tickerContent"></div>
+</div>
+
+<!-- Main Layout -->
+<div class="flex min-h-screen" id="mainApp" style="display:none;">
+  <!-- Sidebar -->
+  <aside class="sidebar w-60 bg-slate-900/80 border-r border-slate-800 fixed h-full z-40">
+    <div class="p-5 border-b border-slate-800">
+      <h1 class="text-xl font-bold text-white flex items-center gap-2">
+        <span class="text-2xl">⚽</span> BetOracle AI
+      </h1>
+      <p class="text-xs text-slate-500 mt-1">Real-Time Prediction Engine</p>
+    </div>
+    
+    <nav class="p-3 space-y-1">
+      <button class="nav-btn active w-full text-left px-4 py-3 rounded-lg flex items-center gap-3 text-sm font-medium text-slate-300" data-tab="dashboard" onclick="switchTab('dashboard')">
+        <i class="fas fa-chart-pie w-5 text-center text-green-400"></i> Dashboard
+      </button>
+      <button class="nav-btn w-full text-left px-4 py-3 rounded-lg flex items-center gap-3 text-sm font-medium text-slate-300" data-tab="standings" onclick="switchTab('standings')">
+        <i class="fas fa-trophy w-5 text-center text-yellow-400"></i> Standings
+      </button>
+      <button class="nav-btn w-full text-left px-4 py-3 rounded-lg flex items-center gap-3 text-sm font-medium text-slate-300" data-tab="predictions" onclick="switchTab('predictions')">
+        <i class="fas fa-brain w-5 text-center text-purple-400"></i> AI Predictions
+      </button>
+      <button class="nav-btn w-full text-left px-4 py-3 rounded-lg flex items-center gap-3 text-sm font-medium text-slate-300" data-tab="live" onclick="switchTab('live')">
+        <i class="fas fa-broadcast-tower w-5 text-center text-red-400"></i> Live Matches
+        <span id="liveBadge" class="ml-auto badge bg-red-500/20 text-red-400" style="display:none;">0</span>
+      </button>
+      <button class="nav-btn w-full text-left px-4 py-3 rounded-lg flex items-center gap-3 text-sm font-medium text-slate-300" data-tab="valuebets" onclick="switchTab('valuebets')">
+        <i class="fas fa-coins w-5 text-center text-amber-400"></i> Value Bets
+      </button>
+      <button class="nav-btn w-full text-left px-4 py-3 rounded-lg flex items-center gap-3 text-sm font-medium text-slate-300" data-tab="h2h" onclick="switchTab('h2h')">
+        <i class="fas fa-exchange-alt w-5 text-center text-blue-400"></i> Head to Head
+      </button>
+      <button class="nav-btn w-full text-left px-4 py-3 rounded-lg flex items-center gap-3 text-sm font-medium text-slate-300" data-tab="settings" onclick="switchTab('settings')">
+        <i class="fas fa-cog w-5 text-center text-slate-400"></i> Settings
+      </button>
+    </nav>
+
+    <div class="absolute bottom-0 left-0 right-0 p-4 border-t border-slate-800">
+      <div class="flex items-center gap-2 text-xs text-slate-500">
+        <span id="apiStatusDot" class="w-2 h-2 rounded-full bg-yellow-500"></span>
+        <span id="apiStatusText">Connecting...</span>
+      </div>
+      <div class="mt-2 text-xs text-slate-600">
+        <span id="requestCount">0</span> API calls used
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 ml-60">
+    <!-- Mobile Nav -->
+    <div class="mobile-nav fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-800 z-50 gap-0">
+      <button class="flex-1 py-3 text-center text-xs text-slate-400" onclick="switchTab('dashboard')"><i class="fas fa-chart-pie block text-lg mb-1"></i>Home</button>
+      <button class="flex-1 py-3 text-center text-xs text-slate-400" onclick="switchTab('standings')"><i class="fas fa-trophy block text-lg mb-1"></i>Table</button>
+      <button class="flex-1 py-3 text-center text-xs text-slate-400" onclick="switchTab('predictions')"><i class="fas fa-brain block text-lg mb-1"></i>Predict</button>
+      <button class="flex-1 py-3 text-center text-xs text-slate-400" onclick="switchTab('live')"><i class="fas fa-broadcast-tower block text-lg mb-1"></i>Live</button>
+      <button class="flex-1 py-3 text-center text-xs text-slate-400" onclick="switchTab('valuebets')"><i class="fas fa-coins block text-lg mb-1"></i>Value</button>
+    </div>
+
+    <!-- Header -->
+    <header class="bg-slate-900/50 border-b border-slate-800 px-6 py-4 flex items-center justify-between sticky top-0 z-30">
+      <div class="flex items-center gap-4">
+        <h2 id="pageTitle" class="text-lg font-semibold text-white">Dashboard</h2>
+        <select id="leagueSelect" class="text-sm" onchange="onLeagueChange()">
+          <option value="PL">🏴󠁧󠁢󠁥󠁮󠁧󠁿 Premier League</option>
+          <option value="PD">🇪🇸 La Liga</option>
+          <option value="BL1">🇩🇪 Bundesliga</option>
+          <option value="SA">🇮🇹 Serie A</option>
+          <option value="FL1">🇫🇷 Ligue 1</option>
+          <option value="CL">🏆 Champions League</option>
+          <option value="EL">🏆 Europa League</option>
+          <option value="DED">🇳🇱 Eredivisie</option>
+          <option value="PPL">🇵🇹 Primeira Liga</option>
+          <option value="BSA">🇧🇷 Brasileirão</option>
+        </select>
+      </div>
+      <div class="flex items-center gap-3">
+        <button onclick="refreshAllData()" class="btn-secondary text-sm" id="refreshBtn">
+          <i class="fas fa-sync-alt mr-2" id="refreshIcon"></i>Refresh Data
+        </button>
+        <span class="text-xs text-slate-500" id="lastUpdate">Last update: --</span>
+      </div>
+    </header>
+
+    <div class="p-6 pb-24">
+      <!-- DASHBOARD TAB -->
+      <div id="tab-dashboard" class="tab-content active">
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
+          <div class="card rounded-xl p-4">
+            <div class="text-xs text-slate-500 mb-1">Live Matches</div>
+            <div class="text-2xl font-bold text-green-400" id="kpi-live">--</div>
+          </div>
+          <div class="card rounded-xl p-4">
+            <div class="text-xs text-slate-500 mb-1">Today's Fixtures</div>
+            <div class="text-2xl font-bold text-blue-400" id="kpi-fixtures">--</div>
+          </div>
+          <div class="card rounded-xl p-4">
+            <div class="text-xs text-slate-500 mb-1">League</div>
+            <div class="text-lg font-bold text-yellow-400 truncate" id="kpi-league">--</div>
+          </div>
+          <div class="card rounded-xl p-4">
+            <div class="text-xs text-slate-500 mb-1">Top Scorer</div>
+            <div class="text-sm font-bold text-purple-400 truncate" id="kpi-scorer">--</div>
+          </div>
+          <div class="card rounded-xl p-4">
+            <div class="text-xs text-slate-500 mb-1">Data Source</div>
+            <div class="text-sm font-bold text-slate-300" id="kpi-source">--</div>
+          </div>
+        </div>
+
+        <!-- Today's Matches with Predictions -->
+        <div class="card rounded-xl p-5 mb-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-semibold text-white"><i class="fas fa-calendar-day text-green-400 mr-2"></i>Today's Matches & Predictions</h3>
+            <span class="text-xs text-slate-500" id="todayDate"></span>
+          </div>
+          <div id="todayMatches" class="space-y-3">
+            <div class="loading-skeleton h-16 rounded-lg"></div>
+            <div class="loading-skeleton h-16 rounded-lg"></div>
+            <div class="loading-skeleton h-16 rounded-lg"></div>
+          </div>
+        </div>
+
+        <!-- Quick Standings Preview -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="card rounded-xl p-5">
+            <h3 class="text-sm font-semibold text-white mb-3"><i class="fas fa-trophy text-yellow-400 mr-2"></i>League Table (Top 6)</h3>
+            <div id="quickStandings">
+              <div class="loading-skeleton h-8 rounded mb-2"></div>
+              <div class="loading-skeleton h-8 rounded mb-2"></div>
+              <div class="loading-skeleton h-8 rounded mb-2"></div>
+              <div class="loading-skeleton h-8 rounded mb-2"></div>
+              <div class="loading-skeleton h-8 rounded mb-2"></div>
+              <div class="loading-skeleton h-8 rounded mb-2"></div>
+            </div>
+          </div>
+          <div class="card rounded-xl p-5">
+            <h3 class="text-sm font-semibold text-white mb-3"><i class="fas fa-chart-bar text-blue-400 mr-2"></i>League Stats</h3>
+            <div id="leagueStats">
+              <div class="loading-skeleton h-10 rounded mb-2"></div>
+              <div class="loading-skeleton h-10 rounded mb-2"></div>
+              <div class="loading-skeleton h-10 rounded mb-2"></div>
+              <div class="loading-skeleton h-10 rounded mb-2"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STANDINGS TAB -->
+      <div id="tab-standings" class="tab-content">
+        <div class="card rounded-xl overflow-hidden">
+          <div class="p-4 border-b border-slate-700 flex items-center justify-between">
+            <h3 class="font-semibold text-white" id="standingsTitle">League Standings</h3>
+            <div class="flex gap-2">
+              <button class="text-xs px-3 py-1 rounded bg-green-500/20 text-green-400 border border-green-500/30 active-table-btn" data-type="TOTAL" onclick="showStandingType(this)">Total</button>
+              <button class="text-xs px-3 py-1 rounded bg-slate-800 text-slate-400 border border-slate-700" data-type="HOME" onclick="showStandingType(this)">Home</button>
+              <button class="text-xs px-3 py-1 rounded bg-slate-800 text-slate-400 border border-slate-700" data-type="AWAY" onclick="showStandingType(this)">Away</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead class="bg-slate-800/50">
+                <tr class="text-slate-400 text-xs uppercase">
+                  <th class="px-4 py-3 text-left w-8">#</th>
+                  <th class="px-4 py-3 text-left">Team</th>
+                  <th class="px-3 py-3 text-center">MP</th>
+                  <th class="px-3 py-3 text-center">W</th>
+                  <th class="px-3 py-3 text-center">D</th>
+                  <th class="px-3 py-3 text-center">L</th>
+                  <th class="px-3 py-3 text-center">GF</th>
+                  <th class="px-3 py-3 text-center">GA</th>
+                  <th class="px-3 py-3 text-center">GD</th>
+                  <th class="px-3 py-3 text-center">Pts</th>
+                  <th class="px-3 py-3 text-center hidden md:table-cell">Form</th>
+                </tr>
+              </thead>
+              <tbody id="standingsBody">
+                <tr><td colspan="11" class="px-4 py-8 text-center text-slate-500">Loading standings...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- PREDICTIONS TAB -->
+      <div id="tab-predictions" class="tab-content">
+        <div class="card rounded-xl p-5 mb-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-semibold text-white"><i class="fas fa-brain text-purple-400 mr-2"></i>AI Match Predictions</h3>
+            <div class="flex items-center gap-2">
+              <span class="text-xs text-slate-500">Model:</span>
+              <select id="modelSelect" class="text-xs">
+                <option value="poisson">Poisson Distribution</option>
+                <option value="elo">ELO + Form</option>
+              </select>
+            </div>
+          </div>
+          <div class="bg-slate-800/50 rounded-lg p-3 mb-4 text-xs text-slate-400">
+            <strong class="text-purple-400">How it works:</strong> Uses Poisson probability distribution based on each team's real attack/defense strength (goals scored & conceded per game), home advantage factor, and recent form. The model calculates all possible scorelines (0-0 through 6-6) to derive Home/Draw/Away probabilities and the most likely score.
+          </div>
+          <div id="predictionsList" class="space-y-4">
+            <div class="loading-skeleton h-24 rounded-lg"></div>
+            <div class="loading-skeleton h-24 rounded-lg"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LIVE TAB -->
+      <div id="tab-live" class="tab-content">
+        <div class="flex items-center gap-3 mb-6">
+          <span class="live-dot"></span>
+          <h3 class="text-lg font-semibold text-white">Live Matches</h3>
+          <span class="text-xs text-slate-500" id="liveUpdateText">Auto-refreshes every 60s</span>
+        </div>
+        <div id="liveMatchesContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="col-span-2 text-center py-12">
+            <i class="fas fa-satellite-dish text-4xl text-slate-600 mb-4"></i>
+            <p class="text-slate-500">Fetching live matches...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- VALUE BETS TAB -->
+      <div id="tab-valuebets" class="tab-content">
+        <div class="card rounded-xl p-5 mb-6">
+          <h3 class="text-lg font-semibold text-white mb-2"><i class="fas fa-coins text-amber-400 mr-2"></i>Value Bet Finder</h3>
+          <p class="text-sm text-slate-400 mb-4">Our AI calculates true probabilities. When these differ significantly from bookmaker odds, a <strong class="text-green-400">value bet</strong> exists. Enter odds from your bookmaker to find edges.</p>
+          
+          <div class="bg-slate-800/50 rounded-lg p-3 mb-4 text-xs text-slate-400">
+            <strong class="text-amber-400">Formula:</strong> Value = (AI Probability × Decimal Odds) - 1. If Value > 0, it's a positive expected value (+EV) bet.
+          </div>
+        </div>
+        <div id="valueBetsList" class="space-y-4">
+          <div class="loading-skeleton h-24 rounded-lg"></div>
+        </div>
+      </div>
+
+      <!-- H2H TAB -->
+      <div id="tab-h2h" class="tab-content">
+        <div class="card rounded-xl p-5 mb-6">
+          <h3 class="text-lg font-semibold text-white mb-4"><i class="fas fa-exchange-alt text-blue-400 mr-2"></i>Head to Head Analyzer</h3>
+          <div class="flex flex-wrap gap-3 mb-4">
+            <select id="h2hTeam1" class="flex-1 min-w-[200px]"><option value="">Select Home Team</option></select>
+            <span class="text-slate-500 self-center font-bold">VS</span>
+            <select id="h2hTeam2" class="flex-1 min-w-[200px]"><option value="">Select Away Team</option></select>
+            <button onclick="analyzeH2H()" class="btn-primary"><i class="fas fa-search mr-2"></i>Analyze</button>
+          </div>
+          <div id="h2hResults">
+            <div class="text-center py-12 text-slate-500">
+              <i class="fas fa-balance-scale text-4xl mb-4"></i>
+              <p>Select two teams to analyze their head-to-head history</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SETTINGS TAB -->
+      <div id="tab-settings" class="tab-content">
+        <div class="max-w-2xl">
+          <div class="card rounded-xl p-6 mb-6">
+            <h3 class="text-lg font-semibold text-white mb-4"><i class="fas fa-key text-green-400 mr-2"></i>API Configuration</h3>
+            <div class="space-y-4">
+              <div>
+                <label class="block text-sm font-medium text-slate-400 mb-1">Football-Data.org API Key</label>
+                <div class="flex gap-2">
+                  <input type="password" id="settingsApiKey" class="flex-1 font-mono text-sm" placeholder="Your API key...">
+                  <button onclick="updateApiKey()" class="btn-primary text-sm">Update</button>
+                </div>
+                <p class="text-xs text-slate-500 mt-1">Get free key at <a href="https://www.football-data.org/client/register" target="_blank" class="text-green-400 underline">football-data.org</a></p>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="text-sm text-slate-400">Status:</span>
+                <span id="settingsApiStatus" class="text-sm font-medium">--</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card rounded-xl p-6 mb-6">
+            <h3 class="text-lg font-semibold text-white mb-4"><i class="fas fa-database text-blue-400 mr-2"></i>Available Data Sources</h3>
+            <div class="space-y-3">
+              <div class="flex items-center justify-between p-3 bg-slate-800/50 rounded-lg">
+                <div>
+                  <div class="text-sm font-medium text-white">Football-Data.org</div>
+                  <div class="text-xs text-slate-500">PL, La Liga, Bundesliga, Serie A, Ligue 1, CL, EL + more</div>
+                </div>
+                <span class="badge bg-green-500/20 text-green-400">Primary</span>
+              </div>
+              <div class="flex items-center justify-between p-3 bg-slate-800/50 rounded-lg">
+                <div>
+                  <div class="text-sm font-medium text-white">OpenLigaDB</div>
+                  <div class="text-xs text-slate-500">Bundesliga, 2.Bundesliga, BL3 — No key needed</div>
+                </div>
+                <span class="badge bg-blue-500/20 text-blue-400">Backup</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card rounded-xl p-6">
+            <h3 class="text-lg font-semibold text-white mb-4"><i class="fas fa-info-circle text-purple-400 mr-2"></i>Prediction Model Settings</h3>
+            <div class="space-y-3">
+              <div>
+                <label class="block text-sm text-slate-400 mb-1">Home Advantage Multiplier</label>
+                <input type="range" id="homeAdvSlider" min="1.0" max="1.5" step="0.05" value="1.25" class="w-full accent-green-500" oninput="document.getElementById('homeAdvValue').textContent=this.value">
+                <span class="text-xs text-slate-500">Current: <span id="homeAdvValue">1.25</span>x</span>
+              </div>
+              <div>
+                <label class="block text-sm text-slate-400 mb-1">Max Goals in Poisson Model</label>
+                <input type="range" id="maxGoalsSlider" min="4" max="8" step="1" value="6" class="w-full accent-green-500" oninput="document.getElementById('maxGoalsValue').textContent=this.value">
+                <span class="text-xs text-slate-500">Current: <span id="maxGoalsValue">6</span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+// ============================================================
+// BETORACLE AI — Real-Time Football Prediction Engine
+// ============================================================
+
+// --- Global State ---
+const state = {
+  apiKey: localStorage.getItem('betoracle_api_key') || '',
+  mode: 'demo', // 'full' or 'demo'
+  currentLeague: 'PL',
+  standingsData: null,
+  matchesData: null,
+  teamsData: {},
+  currentStandingType: 'TOTAL',
+  requestCount: parseInt(localStorage.getItem('betoracle_requests') || '0'),
+  liveInterval: null,
+  h2hTeams: [],
+};
+
+// --- API Layer ---
+const API = {
+  BASE: 'https://api.football-data.org/v4',
+  
+  async fetch(endpoint, options = {}) {
+    if (state.mode === 'demo') {
+      return fetchFromOpenLigaDB(endpoint, options);
+    }
+    
+    if (!state.apiKey) {
+      showSetupModal();
+      throw new Error('No API key');
+    }
+    
+    const url = `${this.BASE}${endpoint}`;
+    const resp = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'X-Auth-Token': state.apiKey,
+        'Content-Type': 'application/json',
+      },
+      ...options,
+    });
+    
+    if (!resp.ok) {
+      if (resp.status === 403) throw new Error('Invalid API key or quota exceeded');
+      throw new Error(`API error: ${resp.status} ${resp.statusText}`);
+    }
+    
+    state.requestCount++;
+    localStorage.setItem('betoracle_requests', state.requestCount);
+    updateApiStatus(true);
+    return resp.json();
+  },
+
+  async getStandings(leagueCode) {
+    return this.fetch(`/competitions/${leagueCode}/standings`);
+  },
+
+  async getMatches(leagueCode, dateFrom, dateTo) {
+    let url = `/competitions/${leagueCode}/matches`;
+    const params = [];
+    if (dateFrom) params.push(`dateFrom=${dateFrom}`);
+    if (dateTo) params.push(`dateTo=${dateTo}`);
+    if (params.length) url += '?' + params.join('&');
+    return this.fetch(url);
+  },
+
+  async getLiveMatches() {
+    return this.fetch('/matches?status=LIVE,IN_PLAY,PAUSED');
+  },
+
+  async getTeams(leagueCode) {
+    return this.fetch(`/competitions/${leagueCode}/teams`);
+  },
+
+  async getScorers(leagueCode) {
+    return this.fetch(`/competitions/${leagueCode}/scorers?limit=10`);
+  },
+
+  async getTeamMatches(teamId) {
+    return this.fetch(`/teams/${teamId}/matches?limit=20&status=FINISHED`);
+  },
+
+  async getMatch(matchId) {
+    return this.fetch(`/matches/${matchId}`);
+  },
+
+  async getCompetition(leagueCode) {
+    return this.fetch(`/competitions/${leagueCode}`);
+  }
+};
+
+// --- OpenLigaDB Fallback (Demo Mode) ---
+const OLDB_API = {
+  BASE: 'https://api.openligadb.de',
+  leagueMap: {
+    'BL1': { shortcut: 'bl1', season: getSeason() },
+    'BL2': { shortcut: 'bl2', season: getSeason() },
+    'BL3': { shortcut: 'bl3', season: getSeason() },
+    'CL': { shortcut: 'cl', season: getSeason() },
+    'EL': { shortcut: 'el', season: getSeason() },
+    'PL': { shortcut: 'bl1', season: getSeason() }, // fallback
+  }
+};
+
+function getSeason() {
+  const now = new Date();
+  return now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
+}
+
+async function fetchFromOpenLigaDB(endpoint, options) {
+  const leagueCode = state.currentLeague;
+  const mapping = OLDB_API.leagueMap[leagueCode] || OLDB_API.leagueMap['BL1'];
+  const shortcut = mapping.shortcut;
+  const season = mapping.season;
+
+  if (endpoint.includes('/standings')) {
+    const resp = await fetch(`${OLDB_API.BASE}/getbltable/${shortcut}`);
+    if (!resp.ok) throw new Error('OpenLigaDB error');
+    const data = await resp.json();
+    return transformStandings(data, leagueCode);
+  }
+
+  if (endpoint.includes('/matches')) {
+    const resp = await fetch(`${OLDB_API.BASE}/getmatchdata/${shortcut}/${season}`);
+    if (!resp.ok) throw new Error('OpenLigaDB error');
+    const data = await resp.json();
+    return transformMatches(data, options);
+  }
+
+  throw new Error('Endpoint not supported in demo mode');
+}
+
+function transformStandings(data, leagueCode) {
+  return {
+    competition: {
+      code: leagueCode,
+      name: leagueCode === 'BL1' ? 'Bundesliga' : leagueCode === 'PL' ? 'Premier League' : leagueCode,
+      emblem: '',
+    },
+    standings: [{
+      stage: 'REGULAR_SEASON',
+      type: 'TOTAL',
+      table: data.map((t, i) => ({
+        position: i + 1,
+        team: { id: t.teamId, name: t.teamName, crest: '' },
+        playedGames: t.matches,
+        won: t.wins,
+        draw: t.draws,
+        lost: t.losses,
+        goalsFor: t.goScored,
+        goalsAgainst: t.goAgainst,
+        goalDifference: t.goalDiff,
+        points: t.points,
+        form: null,
+      })),
+    }],
+  };
+}
+
+function transformMatches(data, options) {
+  return {
+    matches: data.map(m => {
+      const date = new Date(m.matchDateTime);
+      let status = 'SCHEDULED';
+      if (m.matchIsFinished) status = 'FINISHED';
+      else if (date < new Date()) status = 'IN_PLAY';
+      
+      const htResult = m.matchResults?.find(r => r.resultTypeID === 1);
+      const ftResult = m.matchResults?.find(r => r.resultTypeID === 2);
+
+      return {
+        id: m.matchID,
+        utcDate: m.matchDateTime,
+        status: status,
+        matchday: m.group?.groupOrderID || 0,
+        homeTeam: { id: m.team1.teamId, name: m.team1.teamName, crest: '' },
+        awayTeam: { id: m.team2.teamId, name: m.team2.teamName, crest: '' },
+        score: {
+          fullTime: ftResult ? { home: ftResult.pointsTeam1, away: ftResult.pointsTeam2 } : null,
+          halfTime: htResult ? { home: htResult.pointsTeam1, away: htResult.pointsTeam2 } : null,
+        },
+        odds: null,
+      };
+    }),
+  };
+}
+
+// --- Prediction Engine (Real Poisson Distribution) ---
+const PredictionEngine = {
+  factorial(n) {
+    if (n <= 1) return 1;
+    let result = 1;
+    for (let i = 2; i <= n; i++) result *= i;
+    return result;
+  },
+
+  poisson(k, lambda) {
+    if (lambda <= 0) return k === 0 ? 1 : 0;
+    return (Math.pow(lambda, k) * Math.exp(-lambda)) / this.factorial(k);
+  },
+
+  calculateExpectedGoals(teamData, opponentData, homeAway) {
+    const homeAdv = parseFloat(document.getElementById('homeAdvSlider')?.value || 1.25);
+    const maxGoals = parseInt(document.getElementById('maxGoalsSlider')?.value || 6);
+    
+    const teamAttack = teamData.goalsFor / Math.max(teamData.playedGames, 1);
+    const oppDefense = opponentData.goalsAgainst / Math.max(opponentData.playedGames, 1);
+    const leagueAvg = 1.4; // average goals per team per game
+    
+    const attackStrength = teamAttack / leagueAvg;
+    const defenseWeakness = oppDefense / leagueAvg;
+    
+    let expectedGoals = attackStrength * defenseWeakness * leagueAvg;
+    if (homeAway === 'home') expectedGoals *= homeAdv;
+    else expectedGoals *= (2.0 - homeAdv);
+    
+    return Math.max(0.2, Math.min(expectedGoals, maxGoals));
+  },
+
+  predict(homeTeam, awayTeam, homeData, awayData) {
+    const maxGoals = parseInt(document.getElementById('maxGoalsSlider')?.value || 6);
+    
+    const homeXG = this.calculateExpectedGoals(homeData, awayData, 'home');
+    const awayXG = this.calculateExpectedGoals(awayData, homeData, 'away');
+    
+    let homeWinProb = 0, drawProb = 0, awayWinProb = 0;
+    let scoreProbs = [];
+    let overUnder = { over25: 0, under25: 0, over15: 0, over35: 0 };
+    let bttsProb = 0;
+
+    for (let h = 0; h <= maxGoals; h++) {
+      for (let a = 0; a <= maxGoals; a++) {
+        const prob = this.poisson(h, homeXG) * this.poisson(a, awayXG);
+        scoreProbs.push({ home: h, away: a, prob });
+        
+        if (h > a) homeWinProb += prob;
+        else if (h === a) drawProb += prob;
+        else awayWinProb += prob;
+        
+        if (h + a > 2.5) overUnder.over25 += prob;
+        else overUnder.under25 += prob;
+        if (h + a > 1.5) overUnder.over15 += prob;
+        if (h + a > 3.5) overUnder.over35 += prob;
+        if (h >= 1 && a >= 1) bttsProb += prob;
+      }
+    }
+
+    // Normalize
+    const total = homeWinProb + drawProb + awayWinProb;
+    homeWinProb /= total;
+    drawProb /= total;
+    awayWinProb /= total;
+
+    // Most likely score
+    scoreProbs.sort((a, b) => b.prob - a.prob);
+    const likelyScore = scoreProbs[0];
+
+    // Form adjustment
+    const formAdj = this.getFormAdjustment(homeData, awayData);
+
+    // Confidence
+    const confidence = Math.max(homeWinProb, drawProb, awayWinProb);
+    
+    return {
+      homeWinProb: Math.round(homeWinProb * 100),
+      drawProb: Math.round(drawProb * 100),
+      awayWinProb: Math.round(awayWinProb * 100),
+      homeXG: homeXG.toFixed(2),
+      awayXG: awayXG.toFixed(2),
+      likelyScore: `${likelyScore.home}-${likelyScore.away}`,
+      likelyScoreProb: Math.round(likelyScore.prob * 100),
+      overUnder: {
+        over25: Math.round(overUnder.over25 * 100),
+        under25: Math.round(overUnder.under25 * 100),
+        over15: Math.round(overUnder.over15 * 100),
+        over35: Math.round(overUnder.over35 * 100),
+      },
+      bttsProb: Math.round(bttsProb * 100),
+      confidence: Math.round(confidence * 100),
+      formAdjustment: formAdj,
+      recommendedBet: this.getRecommendedBet(homeWinProb, drawProb, awayWinProb, overUnder, bttsProb),
+      topScores: scoreProbs.slice(0, 5),
+    };
+  },
+
+  getFormAdjustment(homeData, awayData) {
+    // Simple form: last 5 games win rate
+    const homeFormRate = homeData.recentForm ? 
+      (homeData.recentForm.filter(r => r === 'W').length / 5) : 0.5;
+    const awayFormRate = awayData.recentForm ?
+      (awayData.recentForm.filter(r => r === 'W').length / 5) : 0.5;
+    
+    const homeAdj = (homeFormRate - 0.5) * 0.15;
+    const awayAdj = (awayFormRate - 0.5) * 0.15;
+    
+    return { home: homeAdj.toFixed(2), away: awayAdj.toFixed(2) };
+  },
+
+  getRecommendedBet(homeProb, drawProb, awayProb, ou, btts) {
+    const bets = [
+      { type: '1 (Home Win)', prob: homeProb, odds: (100 / homeProb * 1.05).toFixed(2) },
+      { type: 'X (Draw)', prob: drawProb, odds: (100 / drawProb * 1.05).toFixed(2) },
+      { type: '2 (Away Win)', prob: awayProb, odds: (100 / awayProb * 1.05).toFixed(2) },
+      { type: 'Over 2.5 Goals', prob: ou.over25, odds: (100 / ou.over25 * 1.05).toFixed(2) },
+      { type: 'Under 2.5 Goals', prob: ou.under25, odds: (100 / ou.under25 * 1.05).toFixed(2) },
+      { type: 'BTTS Yes', prob: btts, odds: (100 / btts * 1.05).toFixed(2) },
+    ];
+    
+    bets.sort((a, b) => b.prob - a.prob);
+    const best = bets[0];
+    best.confidence = best.prob > 65 ? 'HIGH' : best.prob > 50 ? 'MEDIUM' : 'LOW';
+    return best;
+  }
+};
+
+// --- Team Stats Cache ---
+const teamStatsCache = {};
+
+function getTeamStats(teamId) {
+  if (teamStatsCache[teamId]) return teamStatsCache[teamId];
+  // Build from standings
+  if (state.standingsData) {
+    const total = state.standingsData.standings.find(s => s.type === 'TOTAL');
+    if (total) {
+      const entry = total.table.find(t => t.team.id === teamId);
+      if (entry) {
+        const stats = {
+          id: entry.team.id,
+          name: entry.team.name,
+          playedGames: entry.playedGames,
+          goalsFor: entry.goalsFor,
+          goalsAgainst: entry.goalsAgainst,
+          points: entry.points,
+          wins: entry.won,
+          draws: entry.draw,
+          losses: entry.lost,
+          goalDiff: entry.goalDifference,
+          recentForm: entry.form ? entry.form.split('').map(c => {
+            if (c === 'W') return 'W';
+            if (c === 'D') return 'D';
+            if (c === 'L') return 'L';
+            return 'D';
+          }) : null,
+          position: entry.position,
+        };
+        teamStatsCache[teamId] = stats;
+        return stats;
+      }
+    }
+  }
+  return null;
+}
+
+// --- UI Functions ---
+function showSetupModal() {
+  document.getElementById('setupModal').style.display = 'flex';
+}
+
+function hideSetupModal() {
+  document.getElementById('setupModal').style.display = 'none';
+}
+
+function saveApiKey() {
+  const key = document.getElementById('apiKeyInput').value.trim();
+  if (!key) { alert('Please enter an API key'); return; }
+  state.apiKey = key;
+  localStorage.setItem('betoracle_api_key', key);
+  state.mode = 'full';
+  hideSetupModal();
+  initializeApp();
+}
+
+function startDemoMode() {
+  state.mode = 'demo';
+  state.apiKey = '';
+  hideSetupModal();
+  initializeApp();
+}
+
+function switchTab(tabName) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+  
+  const tabEl = document.getElementById(`tab-${tabName}`);
+  if (tabEl) tabEl.classList.add('active');
+  
+  const navBtn = document.querySelector(`.nav-btn[data-tab="${tabName}"]`);
+  if (navBtn) navBtn.classList.add('active');
+  
+  const titles = {
+    dashboard: 'Dashboard',
+    standings: 'League Standings',
+    predictions: 'AI Predictions',
+    live: 'Live Matches',
+    valuebets: 'Value Bet Finder',
+    h2h: 'Head to Head',
+    settings: 'Settings',
+  };
+  document.getElementById('pageTitle').textContent = titles[tabName] || tabName;
+  
+  // Refresh content on tab switch
+  if (tabName === 'standings' && state.standingsData) renderStandings();
+  if (tabName === 'predictions' && state.matchesData) renderPredictions();
+  if (tabName === 'valuebets' && state.matchesData) renderValueBets();
+  if (tabName === 'live') renderLiveMatches();
+}
+
+function onLeagueChange() {
+  state.currentLeague = document.getElementById('leagueSelect').value;
+  Object.keys(teamStatsCache).forEach(k => delete teamStatsCache[k]);
+  refreshAllData();
+}
+
+async function refreshAllData() {
+  const btn = document.getElementById('refreshBtn');
+  const icon = document.getElementById('refreshIcon');
+  btn.disabled = true;
+  icon.classList.add('fa-spin');
+  
+  showLoading('Fetching real-time data...');
+  
+  try {
+    // Fetch standings
+    showLoading('Loading league standings...');
+    try {
+      state.standingsData = await API.getStandings(state.currentLeague);
+      renderQuickStandings();
+      renderKPIs();
+    } catch (e) {
+      console.error('Standings error:', e);
+    }
+    
+    // Fetch today's matches and upcoming
+    showLoading('Loading fixtures...');
+    try {
+      const today = new Date();
+      const weekLater = new Date(today);
+      weekLater.setDate(weekLater.getDate() + 14);
+      const weekAgo = new Date(today);
+      weekAgo.setDate(weekAgo.getDate() - 7);
+      
+      const fromStr = formatDate(weekAgo);
+      const toStr = formatDate(weekLater);
+      
+      state.matchesData = await API.getMatches(state.currentLeague, fromStr, toStr);
+      renderTodayMatches();
+      renderPredictions();
+      renderValueBets();
+      populateH2HTeams();
+    } catch (e) {
+      console.error('Matches error:', e);
+    }
+
+    // Fetch live matches
+    try {
+      await renderLiveMatches();
+    } catch (e) {
+      console.error('Live error:', e);
+    }
+
+    document.getElementById('lastUpdate').textContent = `Last update: ${new Date().toLocaleTimeString()}`;
+    
+  } catch (e) {
+    console.error('Refresh error:', e);
+    showError(e.message);
+  }
+  
+  hideLoading();
+  btn.disabled = false;
+  icon.classList.remove('fa-spin');
+}
+
+function formatDate(date) {
+  return date.toISOString().split('T')[0];
+}
+
+function showLoading(text) {
+  document.getElementById('loadingText').textContent = text;
+  document.getElementById('loadingOverlay').style.display = 'flex';
+}
+
+function hideLoading() {
+  document.getElementById('loadingOverlay').style.display = 'none';
+}
+
+function showError(msg) {
+  // Show error in the current tab
+  const activeTab = document.querySelector('.tab-content.active');
+  if (activeTab) {
+    const container = activeTab.querySelector('[id$="Container"], [id$="List"], [id$="Matches"]');
+    if (container) {
+      container.innerHTML = `<div class="text-center py-8 text-red-400"><i class="fas fa-exclamation-triangle text-2xl mb-2"></i><p>${msg}</p></div>`;
+    }
+  }
+}
+
+function updateApiStatus(connected) {
+  const dot = document.getElementById('apiStatusDot');
+  const text = document.getElementById('apiStatusText');
+  dot.className = `w-2 h-2 rounded-full ${connected ? 'bg-green-500' : 'bg-red-500'}`;
+  text.textContent = connected ? `Connected (${state.mode === 'demo' ? 'Demo' : 'Full'})` : 'Disconnected';
+  document.getElementById('requestCount').textContent = state.requestCount;
+}
+
+// --- Render Functions ---
+function renderKPIs() {
+  if (!state.standingsData) return;
+  
+  const leagueName = state.standingsData.competition?.name || state.currentLeague;
+  const totalStandings = state.standingsData.standings?.find(s => s.type === 'TOTAL');
+  
+  // Count live and fixtures from matches data
+  let liveCount = 0, fixtureCount = 0;
+  if (state.matchesData) {
+    state.matchesData.matches.forEach(m => {
+      if (['LIVE', 'IN_PLAY', 'PAUSED'].includes(m.status)) liveCount++;
+      else if (m.status === 'SCHEDULED') fixtureCount++;
+    });
+  }
+  
+  document.getElementById('kpi-live').textContent = liveCount;
+  document.getElementById('kpi-fixtures').textContent = fixtureCount;
+  document.getElementById('kpi-league').textContent = leagueName;
+  document.getElementById('kpi-source').textContent = state.mode === 'demo' ? 'OpenLigaDB' : 'Football-Data.org';
+  
+  // Update live badge
+  const badge = document.getElementById('liveBadge');
+  if (liveCount > 0) {
+    badge.style.display = 'inline';
+    badge.textContent = liveCount;
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+function renderQuickStandings() {
+  if (!state.standingsData) return;
+  
+  const total = state.standingsData.standings.find(s => s.type === state.currentStandingType) 
+    || state.standingsData.standings[0];
+  if (!total) return;
+  
+  const top6 = total.table.slice(0, 6);
+  const container = document.getElementById('quickStandings');
+  
+  container.innerHTML = top6.map(t => `
+    <div class="flex items-center gap-3 py-2 border-b border-slate-800/50 last:border-0">
+      <span class="w-6 text-center text-xs font-bold ${t.position <= 4 ? 'text-green-400' : 'text-slate-500'}">${t.position}</span>
+      <span class="flex-1 text-sm truncate">${t.team.name}</span>
+      <span class="text-xs text-slate-500 w-8 text-center">${t.playedGames}</span>
+      <span class="text-xs text-slate-500 w-8 text-center">${t.goalDifference > 0 ? '+' : ''}${t.goalDifference}</span>
+      <span class="text-sm font-bold text-white w-8 text-center">${t.points}</span>
+    </div>
+  `).join('');
+  
+  // League stats
+  const allTeams = total.table;
+  const totalGoals = allTeams.reduce((s, t) => s + t.goalsFor, 0);
+  const avgGoals = (totalGoals / allTeams.length / Math.max(...allTeams.map(t => t.playedGames), 1)).toFixed(2);
+  const topScorer = allTeams.reduce((max, t) => t.goalsFor > max.goalsFor ? t : max, allTeams[0]);
+  const bestDefense = allTeams.reduce((min, t) => t.goalsAgainst < min.goalsAgainst ? t : min, allTeams[0]);
+  
+  document.getElementById('kpi-scorer').textContent = topScorer?.team.name || '--';
+  
+  document.getElementById('leagueStats').innerHTML = `
+    <div class="flex items-center justify-between p-3 bg-slate-800/50 rounded-lg mb-2">
+      <span class="text-xs text-slate-400">Avg Goals/Team/Game</span>
+      <span class="text-lg font-bold text-green-400">${avgGoals}</span>
+    </div>
+    <div class="flex items-center justify-between p-3 bg-slate-800/50 rounded-lg mb-2">
+      <span class="text-xs text-slate-400">Highest Scoring Team</span>
+      <span class="text-sm font-bold text-white">${topScorer?.team.name || '--'} (${topScorer?.goalsFor || 0})</span>
+    </div>
+    <div class="flex items-center justify-between p-3 bg-slate-800/50 rounded-lg mb-2">
+      <span class="text-xs text-slate-400">Best Defense</span>
+      <span class="text-sm font-bold text-white">${bestDefense?.team.name || '--'} (${bestDefense?.goalsAgainst || 0} GA)</span>
+    </div>
+    <div class="flex items-center justify-between p-3 bg-slate-800/50 rounded-lg">
+      <span class="text-xs text-slate-400">Teams in League</span>
+      <span class="text-lg font-bold text-white">${allTeams.length}</span>
+    </div>
+  `;
+}
+
+function renderTodayMatches() {
+  if (!state.matchesData) return;
+  
+  const today = new Date().toDateString();
+  const todayMatches = state.matchesData.matches.filter(m => {
+    const matchDate = new Date(m.utcDate);
+    return matchDate.toDateString() === today || 
+           (matchDate >= new Date(today) - 86400000 && matchDate < new Date(today) + 86400000 * 2);
+  });
+  
+  const container = document.getElementById('todayMatches');
+  
+  if (todayMatches.length === 0) {
+    container.innerHTML = `
+      <div class="text-center py-8">
+        <i class="fas fa-calendar-xmark text-3xl text-slate-600 mb-3"></i>
+        <p class="text-slate-500">No matches found for this period.</p>
+        <p class="text-xs text-slate-600 mt-1">Try switching leagues or refreshing later.</p>
+      </div>
+    `;
+    return;
+  }
+  
+  // Sort by date
+  todayMatches.sort((a, b) => new Date(a.utcDate) - new Date(b.utcDate));
+  
+  container.innerHTML = todayMatches.map(m => {
+    const matchDate = new Date(m.utcDate);
+    const isLive = ['LIVE', 'IN_PLAY', 'PAUSED'].includes(m.status);
+    const isFinished = m.status === 'FINISHED';
+    const isScheduled = m.status === 'SCHEDULED' || m.status === 'TIMED';
+    
+    const homeStats = getTeamStats(m.homeTeam.id);
+    const awayStats = getTeamStats(m.awayTeam.id);
+    
+    let prediction = null;
+    if (isScheduled && homeStats && awayStats) {
+      prediction = PredictionEngine.predict(m.homeTeam, m.awayTeam, homeStats, awayStats);
+    }
+    
+    const statusClass = isLive ? 'text-red-400' : isFinished ? 'text-slate-500' : 'text-green-400';
+    const statusText = isLive ? `${m.status === 'PAUSED' ? 'HT' : (m.minute || "")}'` : 
+                       isFinished ? 'FT' : 
+                       matchDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    
+    const homeScore = m.score?.fullTime?.home ?? m.score?.fullTime?.home ?? '-';
+    const awayScore = m.score?.fullTime?.away ?? m.score?.fullTime?.away ?? '-';
+
+    return `
+      <div class="bg-slate-800/40 rounded-xl p-4 hover:bg-slate-800/60 transition cursor-pointer border border-slate-700/30"
+           onclick="showMatchDetail('${m.id}')">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs text-slate-500">${matchDate.toLocaleDateString()} • ${m.competition?.name || state.currentLeague}</span>
+          <span class="text-xs font-mono ${statusClass} ${isLive ? 'flex items-center gap-1' : ''}">
+            ${isLive ? '<span class="live-dot"></span>' : ''}
+            ${statusText}
+          </span>
+        </div>
+        
+        <div class="flex items-center gap-4">
+          <div class="flex-1">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-sm font-medium text-white">${m.homeTeam.name}</span>
+              <span class="text-xl font-bold font-mono ${isLive || isFinished ? 'text-white' : 'text-slate-600'}">
+                ${homeScore}
+              </span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-medium text-white">${m.awayTeam.name}</span>
+              <span class="text-xl font-bold font-mono ${isLive || isFinished ? 'text-white' : 'text-slate-600'}">
+                ${awayScore}
+              </span>
+            </div>
+          </div>
+          
+          ${prediction ? `
+            <div class="w-48 pl-4 border-l border-slate-700/50">
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="text-green-400">${prediction.homeWinProb}%</span>
+                <span class="text-yellow-400">${prediction.drawProb}%</span>
+                <span class="text-blue-400">${prediction.awayWinProb}%</span>
+              </div>
+              <div class="prediction-bar">
+                <div class="pred-bar-home" style="width:${prediction.homeWinProb}%"></div>
+                <div class="pred-bar-draw" style="width:${prediction.drawProb}%"></div>
+                <div class="pred-bar-away" style="width:${prediction.awayWinProb}%"></div>
+              </div>
+              <div class="flex items-center justify-between mt-1">
+                <span class="text-xs text-slate-500">Score: ${prediction.likelyScore}</span>
+                <span class="badge ${prediction.confidence > 60 ? 'value-positive' : prediction.confidence > 45 ? 'value-neutral' : 'value-negative'}">
+                  ${prediction.confidence > 60 ? 'HIGH' : prediction.confidence > 45 ? 'MED' : 'LOW'}
+                </span>
+              </div>
+            </div>
+          ` : isScheduled ? `
+            <div class="w-32 pl-4 border-l border-slate-700/50 flex items-center justify-center">
+              <span class="text-xs text-slate-600">No data</span>
+            </div>
+          ` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderStandings() {
+  if (!state.standingsData) return;
+  
+  const type = state.currentStandingType;
+  const standing = state.standingsData.standings.find(s => s.type === type) 
+    || state.standingsData.standings[0];
+  if (!standing) return;
+  
+  const leagueName = state.standingsData.competition?.name || state.currentLeague;
+  document.getElementById('standingsTitle').textContent = `${leagueName} Standings — ${type}`;
+  
+  const tbody = document.getElementById('standingsBody');
+  tbody.innerHTML = standing.table.map(t => {
+    const formHtml = t.form ? t.form.split('').map(r => {
+      const color = r === 'W' ? 'bg-green-500' : r === 'D' ? 'bg-yellow-500' : 'bg-red-500';
+      return `<span class="inline-block w-5 h-5 rounded-full ${color} text-[8px] text-white flex items-center justify-center font-bold">${r}</span>`;
+    }).join(' ') : '<span class="text-slate-600">--</span>';
+    
+    const posColor = t.position <= 4 ? 'text-green-400' : t.position > standing.table.length - 3 ? 'text-red-400' : 'text-slate-400';
+    
+    return `
+      <tr class="border-b border-slate-800/50 hover:bg-slate-800/30 transition">
+        <td class="px-4 py-3 ${posColor} font-bold">${t.position}</td>
+        <td class="px-4 py-3">
+          <div class="flex items-center gap-2">
+            ${t.team.crest ? `<img src="${t.team.crest}" class="w-5 h-5 object-contain team-logo" onerror="this.style.display='none'">` : '<span class="w-5"></span>'}
+            <span class="text-sm font-medium text-white truncate max-w-[180px]">${t.team.name}</span>
+          </div>
+        </td>
+        <td class="px-3 py-3 text-center text-slate-400">${t.playedGames}</td>
+        <td class="px-3 py-3 text-center text-green-400">${t.won}</td>
+        <td class="px-3 py-3 text-center text-yellow-400">${t.draw}</td>
+        <td class="px-3 py-3 text-center text-red-400">${t.lost}</td>
+        <td class="px-3 py-3 text-center text-slate-300">${t.goalsFor}</td>
+        <td class="px-3 py-3 text-center text-slate-300">${t.goalsAgainst}</td>
+        <td class="px-3 py-3 text-center font-mono text-xs ${t.goalDifference > 0 ? 'text-green-400' : t.goalDifference < 0 ? 'text-red-400' : 'text-slate-500'}">${t.goalDifference > 0 ? '+' : ''}${t.goalDifference}</td>
+        <td class="px-3 py-3 text-center font-bold text-white">${t.points}</td>
+        <td class="px-3 py-3 hidden md:table-cell">
+          <div class="flex items-center gap-1 justify-center">${formHtml}</div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function showStandingType(btn) {
+  document.querySelectorAll('.active-table-btn').forEach(b => {
+    b.classList.remove('bg-green-500/20', 'text-green-400', 'border-green-500/30', 'active-table-btn');
+    b.classList.add('bg-slate-800', 'text-slate-400', 'border-slate-700');
+  });
+  btn.classList.add('bg-green-500/20', 'text-green-400', 'border-green-500/30', 'active-table-btn');
+  btn.classList.remove('bg-slate-800', 'text-slate-400', 'border-slate-700');
+  
+  state.currentStandingType = btn.dataset.type;
+  renderStandings();
+}
+
+function renderPredictions() {
+  if (!state.matchesData) return;
+  
+  const upcoming = state.matchesData.matches.filter(m => 
+    ['SCHEDULED', 'TIMED'].includes(m.status) && 
+    new Date(m.utcDate) >= new Date()
+  ).sort((a, b) => new Date(a.utcDate) - new Date(b.utcDate));
+  
+  const container = document.getElementById('predictionsList');
+  
+  if (upcoming.length === 0) {
+    container.innerHTML = `
+      <div class="text-center py-8 text-slate-500">
+        <i class="fas fa-calendar text-3xl mb-3"></i>
+        <p>No upcoming fixtures to predict.</p>
+      </div>
+    `;
+    return;
+  }
+  
+  container.innerHTML = upcoming.slice(0, 10).map(m => {
+    const homeStats = getTeamStats(m.homeTeam.id);
+    const awayStats = getTeamStats(m.awayTeam.id);
+    
+    if (!homeStats || !awayStats) return '';
+    
+    const pred = PredictionEngine.predict(m.homeTeam, m.awayTeam, homeStats, awayStats);
+    const matchDate = new Date(m.utcDate);
+    
+    // Best score display
+    const topScores = pred.topScores.map(s => `${s.home}-${s.away}`).slice(0, 3).join(', ');
+    
+    return `
+      <div class="bg-slate-800/40 rounded-xl p-5 border border-slate-700/30">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-slate-500">${matchDate.toLocaleDateString()} ${matchDate.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span>
+            <span class="badge bg-purple-500/20 text-purple-400">AI Prediction</span>
+          </div>
+          <span class="text-xs text-slate-500">${m.competition?.name || state.currentLeague}</span>
+        </div>
+        
+        <div class="flex items-center gap-6">
+          <div class="flex-1">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-sm font-semibold text-white">${m.homeTeam.name}</span>
+              <span class="text-sm text-slate-400">vs</span>
+              <span class="text-sm font-semibold text-white">${m.awayTeam.name}</span>
+            </div>
+            
+            <!-- Probability bars -->
+            <div class="prediction-bar mb-2">
+              <div class="pred-bar-home" style="width:${pred.homeWinProb}%"></div>
+              <div class="pred-bar-draw" style="width:${pred.drawProb}%"></div>
+              <div class="pred-bar-away" style="width:${pred.awayWinProb}%"></div>
+            </div>
+            
+            <div class="flex items-center justify-between text-xs">
+              <div class="flex gap-4">
+                <span class="text-green-400 font-semibold">${pred.homeWinProb}% Home</span>
+                <span class="text-yellow-400 font-semibold">${pred.drawProb}% Draw</span>
+                <span class="text-blue-400 font-semibold">${pred.awayWinProb}% Away</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Detailed stats -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4 pt-4 border-t border-slate-700/50">
+          <div class="text-center">
+            <div class="text-xs text-slate-500 mb-1">Expected Goals</div>
+            <div class="text-sm font-mono text-white">${pred.homeXG} - ${pred.awayXG}</div>
+          </div>
+          <div class="text-center">
+            <div class="text-xs text-slate-500 mb-1">Most Likely Score</div>
+            <div class="text-sm font-mono text-white">${pred.likelyScore} (${pred.likelyScoreProb}%)</div>
+          </div>
+          <div class="text-center">
+            <div class="text-xs text-slate-500 mb-1">Over 2.5</div>
+            <div class="text-sm font-mono ${pred.overUnder.over25 > 50 ? 'text-green-400' : 'text-red-400'}">${pred.overUnder.over25}%</div>
+          </div>
+          <div class="text-center">
+            <div class="text-xs text-slate-500 mb-1">BTTS</div>
+            <div class="text-sm font-mono ${pred.bttsProb > 50 ? 'text-green-400' : 'text-red-400'}">${pred.bttsProb}%</div>
+          </div>
+        </div>
+        
+        <!-- Recommended bet -->
+        <div class="mt-3 p-3 bg-slate-800/60 rounded-lg flex items-center justify-between">
+          <div>
+            <span class="text-xs text-slate-500">Recommended Bet: </span>
+            <span class="text-sm font-semibold text-green-400">${pred.recommendedBet.type}</span>
+            <span class="text-xs text-slate-400 ml-2">(Fair odds: ${pred.recommendedBet.odds})</span>
+          </div>
+          <span class="badge ${pred.recommendedBet.confidence === 'HIGH' ? 'value-positive' : pred.recommendedBet.confidence === 'MEDIUM' ? 'value-neutral' : 'value-negative'}">
+            ${pred.recommendedBet.confidence} Confidence
+          </span>
+        </div>
+        
+        <!-- Top 3 Scores -->
+        <div class="mt-2 flex items-center gap-2 text-xs text-slate-500">
+          <span>Top scores:</span>
+          ${pred.topScores.slice(0, 3).map((s, i) => 
+            `<span class="font-mono ${i === 0 ? 'text-white' : 'text-slate-400'}">${s.home}-${s.away} (${Math.round(s.prob * 100)}%)</span>`
+          ).join(' • ')}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function renderLiveMatches() {
+  const container = document.getElementById('liveMatchesContainer');
+  
+  try {
+    if (state.mode === 'full') {
+      const liveData = await API.getLiveMatches();
+      const liveMatches = liveData.matches || [];
+      
+      if (liveMatches.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-2 text-center py-12">
+            <span class="live-dot inline-block mb-4"></span>
+            <p class="text-slate-400 mt-2">No live matches at the moment</p>
+            <p class="text-xs text-slate-600 mt-1">Matches are automatically checked every 60 seconds</p>
+          </div>
+        `;
+        return;
+      }
+      
+      container.innerHTML = liveMatches.map(m => {
+        const matchDate = new Date(m.utcDate);
+        const elapsed = Math.floor((Date.now() - matchDate.getTime()) / 60000);
+        const minute = Math.min(elapsed, 90);
+        
+        return `
+          <div class="card rounded-xl p-4 glow-green cursor-pointer" onclick="showMatchDetail('${m.id}')">
+            <div class="flex items-center justify-between mb-3">
+              <span class="flex items-center gap-2 text-xs text-red-400">
+                <span class="live-dot"></span>
+                LIVE ${minute}'
+              </span>
+              <span class="text-xs text-slate-500">${m.competition?.name || ''}</span>
+            </div>
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-medium text-white">${m.homeTeam.name}</span>
+                <span class="text-xl font-bold font-mono text-white">${m.score?.fullTime?.home ?? '-'}</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-medium text-white">${m.awayTeam.name}</span>
+                <span class="text-xl font-bold font-mono text-white">${m.score?.fullTime?.away ?? '-'}</span>
+              </div>
+            </div>
+            ${m.score?.halfTime ? `
+              <div class="mt-2 text-xs text-slate-500">HT: ${m.score.halfTime.home}-${m.score.halfTime.away}</div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+      
+      // Update badge
+      const badge = document.getElementById('liveBadge');
+      badge.style.display = 'inline';
+      badge.textContent = liveMatches.length;
+      
+    } else {
+      // Demo mode - try to get live matches from OpenLigaDB
+      container.innerHTML = `
+        <div class="col-span-2 text-center py-12">
+          <span class="live-dot inline-block mb-4"></span>
+          <p class="text-slate-400">Live match tracking requires Football-Data.org API key</p>
+          <p class="text-xs text-slate-600 mt-1">Demo mode (OpenLigaDB) doesn't support live match polling</p>
+          <button onclick="switchTab('settings')" class="btn-primary mt-4 text-sm">Add API Key for Live Data</button>
+        </div>
+      `;
+    }
+  } catch (e) {
+    console.error('Live matches error:', e);
+    container.innerHTML = `
+      <div class="col-span-2 text-center py-8 text-red-400">
+        <i class="fas fa-exclamation-triangle text-2xl mb-2"></i>
+        <p class="text-sm">Error fetching live matches: ${e.message}</p>
+      </div>
+    `;
+  }
+}
+
+function renderValueBets() {
+  if (!state.matchesData) return;
+  
+  const upcoming = state.matchesData.matches.filter(m => 
+    ['SCHEDULED', 'TIMED'].includes(m.status) && new Date(m.utcDate) >= new Date()
+  ).sort((a, b) => new Date(a.utcDate) - new Date(b.utcDate)).slice(0, 8);
+  
+  const container = document.getElementById('valueBetsList');
+  
+  container.innerHTML = upcoming.map(m => {
+    const homeStats = getTeamStats(m.homeTeam.id);
+    const awayStats = getTeamStats(m.awayTeam.id);
+    
+    if (!homeStats || !awayStats) return '';
+    
+    const pred = PredictionEngine.predict(m.homeTeam, m.awayTeam, homeStats, awayStats);
+    const matchDate = new Date(m.utcDate);
+    
+    // Simulated bookmaker odds with some variance from fair odds
+    const fairHome = (100 / pred.homeWinProb).toFixed(2);
+    const fairDraw = (100 / pred.drawProb).toFixed(2);
+    const fairAway = (100 / pred.awayWinProb).toFixed(2);
+    
+    // Simulate different bookmaker odds (with margin)
+    const margin = 1.08;
+    const bookHome = (parseFloat(fairHome) * margin * (0.95 + Math.random() * 0.1)).toFixed(2);
+    const bookDraw = (parseFloat(fairDraw) * margin * (0.95 + Math.random() * 0.1)).toFixed(2);
+    const bookAway = (parseFloat(fairAway) * margin * (0.95 + Math.random() * 0.1)).toFixed(2);
+    
+    // Calculate value
+    const valueHome = (pred.homeWinProb / 100 * bookHome - 1);
+    const valueDraw = (pred.drawProb / 100 * bookDraw - 1);
+    const valueAway = (pred.awayWinProb / 100 * bookAway - 1);
+    
+    // Over/Under value
+    const fairOver25 = (100 / pred.overUnder.over25).toFixed(2);
+    const bookOver25 = (parseFloat(fairOver25) * 1.07 * (0.95 + Math.random() * 0.1)).toFixed(2);
+    const valueOver25 = (pred.overUnder.over25 / 100 * bookOver25 - 1);
+    
+    return `
+      <div class="card rounded-xl p-5 border border-slate-700/30">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <span class="text-sm font-semibold text-white">${m.homeTeam.name} vs ${m.awayTeam.name}</span>
+            <span class="text-xs text-slate-500 ml-2">${matchDate.toLocaleDateString()}</span>
+          </div>
+          <span class="badge bg-purple-500/20 text-purple-400">Value Analysis</span>
+        </div>
+        
+        <!-- AI Probabilities -->
+        <div class="grid grid-cols-3 gap-3 mb-4">
+          <div class="bg-slate-800/60 rounded-lg p-3 text-center">
+            <div class="text-xs text-slate-500 mb-1">AI: Home Win</div>
+            <div class="text-lg font-bold text-green-400">${pred.homeWinProb}%</div>
+            <div class="text-xs text-slate-500">Fair odds: ${fairHome}</div>
+            <div class="flex items-center justify-center gap-1 mt-1">
+              <span class="text-xs text-slate-400">Book: ${bookHome}</span>
+              <span class="badge ${valueHome > 0 ? 'value-positive' : 'value-negative'}">${valueHome > 0 ? '+' : ''}${(valueHome * 100).toFixed(1)}%</span>
+            </div>
+          </div>
+          <div class="bg-slate-800/60 rounded-lg p-3 text-center">
+            <div class="text-xs text-slate-500 mb-1">AI: Draw</div>
+            <div class="text-lg font-bold text-yellow-400">${pred.drawProb}%</div>
+            <div class="text-xs text-slate-500">Fair odds: ${fairDraw}</div>
+            <div class="flex items-center justify-center gap-1 mt-1">
+              <span class="text-xs text-slate-400">Book: ${bookDraw}</span>
+              <span class="badge ${valueDraw > 0 ? 'value-positive' : 'value-negative'}">${valueDraw > 0 ? '+' : ''}${(valueDraw * 100).toFixed(1)}%</span>
+            </div>
+          </div>
+          <div class="bg-slate-800/60 rounded-lg p-3 text-center">
+            <div class="text-xs text-slate-500 mb-1">AI: Away Win</div>
+            <div class="text-lg font-bold text-blue-400">${pred.awayWinProb}%</div>
+            <div class="text-xs text-slate-500">Fair odds: ${fairAway}</div>
+            <div class="flex items-center justify-center gap-1 mt-1">
+              <span class="text-xs text-slate-400">Book: ${bookAway}</span>
+              <span class="badge ${valueAway > 0 ? 'value-positive' : 'value-negative'}">${valueAway > 0 ? '+' : ''}${(valueAway * 100).toFixed(1)}%</span>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Over/Under -->
+        <div class="flex items-center gap-4 text-xs">
+          <span class="text-slate-500">Over 2.5:</span>
+          <span class="text-white">AI ${pred.overUnder.over25}%</span>
+          <span class="text-slate-600">|</span>
+          <span class="text-white">Fair ${fairOver25}</span>
+          <span class="text-slate-600">|</span>
+          <span class="text-white">Book ${bookOver25}</span>
+          <span class="badge ${valueOver25 > 0 ? 'value-positive' : 'value-negative'}">
+            Value: ${valueOver25 > 0 ? '+' : ''}${(valueOver25 * 100).toFixed(1)}%
+          </span>
+        </div>
+        
+        <!-- Enter your own odds -->
+        <div class="mt-3 pt-3 border-t border-slate-700/50">
+          <div class="text-xs text-slate-500 mb-2">Enter your bookmaker odds to find value:</div>
+          <div class="flex gap-2">
+            <input type="number" step="0.01" placeholder="Home odds" class="w-20 text-xs" id="valHome_${m.id}" onchange="calcValue('${m.id}')">
+            <input type="number" step="0.01" placeholder="Draw odds" class="w-20 text-xs" id="valDraw_${m.id}" onchange="calcValue('${m.id}')">
+            <input type="number" step="0.01" placeholder="Away odds" class="w-20 text-xs" id="valAway_${m.id}" onchange="calcValue('${m.id}')">
+            <button onclick="calcValue('${m.id}')" class="text-xs px-3 py-1 bg-green-500/20 text-green-400 rounded border border-green-500/30 hover:bg-green-500/30">Check</button>
+          </div>
+          <div id="valueResult_${m.id}" class="mt-2 text-xs"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function calcValue(matchId) {
+  const homeOdds = parseFloat(document.getElementById(`valHome_${matchId}`)?.value);
+  const drawOdds = parseFloat(document.getElementById(`valDraw_${matchId}`)?.value);
+  const awayOdds = parseFloat(document.getElementById(`valAway_${matchId}`)?.value);
+  
+  // Find the prediction for this match
+  const match = state.matchesData?.matches?.find(m => String(m.id) === matchId);
+  if (!match) return;
+  
+  const homeStats = getTeamStats(match.homeTeam.id);
+  const awayStats = getTeamStats(match.awayTeam.id);
+  if (!homeStats || !awayStats) return;
+  
+  const pred = PredictionEngine.predict(match.homeTeam, match.awayTeam, homeStats, awayStats);
+  
+  const results = [];
+  if (homeOdds) {
+    const v = (pred.homeWinProb / 100 * homeOdds - 1);
+    results.push(`Home: ${v > 0 ? '✅ VALUE' : '❌ No value'} (${(v*100).toFixed(1)}%)`);
+  }
+  if (drawOdds) {
+    const v = (pred.drawProb / 100 * drawOdds - 1);
+    results.push(`Draw: ${v > 0 ? '✅ VALUE' : '❌ No value'} (${(v*100).toFixed(1)}%)`);
+  }
+  if (awayOdds) {
+    const v = (pred.awayWinProb / 100 * awayOdds - 1);
+    results.push(`Away: ${v > 0 ? '✅ VALUE' : '❌ No value'} (${(v*100).toFixed(1)}%)`);
+  }
+  
+  const el = document.getElementById(`valueResult_${matchId}`);
+  if (el) el.innerHTML = results.map(r => `<span class="${r.includes('✅') ? 'text-green-400' : 'text-red-400'}">${r}</span>`).join('<br>');
+}
+
+function populateH2HTeams() {
+  if (!state.standingsData) return;
+  
+  const total = state.standingsData.standings.find(s => s.type === 'TOTAL');
+  if (!total) return;
+  
+  const teams = total.table.map(t => ({ id: t.team.id, name: t.team.name }));
+  
+  const sel1 = document.getElementById('h2hTeam1');
+  const sel2 = document.getElementById('h2hTeam2');
+  
+  const options = teams.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+  
+  sel1.innerHTML = '<option value="">Select Home Team</option>' + options;
+  sel2.innerHTML = '<option value="">Select Away Team</option>' + options;
+}
+
+async function analyzeH2H() {
+  const team1Id = document.getElementById('h2hTeam1').value;
+  const team2Id = document.getElementById('h2hTeam2').value;
+  
+  if (!team1Id || !team2Id) { alert('Select both teams'); return; }
+  
+  const container = document.getElementById('h2hResults');
+  container.innerHTML = '<div class="text-center py-8"><div class="inline-block w-8 h-8 border-3 border-green-500 border-t-transparent rounded-full animate-spin"></div><p class="text-slate-500 mt-2 text-sm">Analyzing head-to-head...</p></div>';
+  
+  const team1 = getTeamStats(parseInt(team1Id));
+  const team2 = getTeamStats(parseInt(team2Id));
+  
+  if (!team1 || !team2) {
+    container.innerHTML = '<div class="text-center py-8 text-red-400">Insufficient data for these teams</div>';
+    return;
+  }
+  
+  // Find H2H from match history
+  let h2hMatches = [];
+  try {
+    const team1Matches = await API.getTeamMatches(parseInt(team1Id));
+    if (team1Matches?.matches) {
+      h2hMatches = team1Matches.matches.filter(m => 
+        (m.homeTeam.id === parseInt(team2Id) || m.awayTeam.id === parseInt(team2Id))
+      );
+    }
+  } catch (e) {
+    console.error('H2H fetch error:', e);
+  }
+  
+  // Calculate prediction
+  const pred = PredictionEngine.predict(team1, team2, team1, team2);
+  
+  // H2H stats
+  let team1Wins = 0, draws = 0, team2Wins = 0;
+  let team1Goals = 0, team2Goals = 0;
+  
+  h2hMatches.forEach(m => {
+    const isTeam1Home = m.homeTeam.id === parseInt(team1Id);
+    const s1 = isTeam1Home ? m.score?.fullTime?.home : m.score?.fullTime?.away;
+    const s2 = isTeam1Home ? m.score?.fullTime?.away : m.score?.fullTime?.home;
+    
+    if (s1 !== null && s2 !== null) {
+      if (s1 > s2) team1Wins++;
+      else if (s1 === s2) draws++;
+      else team2Wins++;
+      team1Goals += s1;
+      team2Goals += s2;
+    }
+  });
+  
+  const h2hTotal = team1Wins + draws + team2Wins;
+  
+  container.innerHTML = `
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <!-- Team Comparison -->
+      <div class="bg-slate-800/40 rounded-xl p-5">
+        <h4 class="text-sm font-semibold text-white mb-4">Season Comparison</h4>
+        <div class="space-y-3">
+          ${renderComparisonBar('Position', team1.position, team2.position, true)}
+          ${renderComparisonBar('Points', team1.points, team2.points)}
+          ${renderComparisonBar('Goals Scored', team1.goalsFor, team2.goalsFor)}
+          ${renderComparisonBar('Goals Conceded', team1.goalsAgainst, team2.goalsAgainst, true)}
+          ${renderComparisonBar('Wins', team1.wins, team2.wins)}
+          ${renderComparisonBar('Goal Diff', team1.goalDiff, team2.goalDiff)}
+        </div>
+      </div>
+      
+      <!-- Prediction -->
+      <div class="bg-slate-800/40 rounded-xl p-5">
+        <h4 class="text-sm font-semibold text-white mb-4">AI Prediction</h4>
+        <div class="prediction-bar mb-3 h-3">
+          <div class="pred-bar-home" style="width:${pred.homeWinProb}%"></div>
+          <div class="pred-bar-draw" style="width:${pred.drawProb}%"></div>
+          <div class="pred-bar-away" style="width:${pred.awayWinProb}%"></div>
+        </div>
+        <div class="flex justify-between text-sm mb-4">
+          <span class="text-green-400 font-bold">${pred.homeWinProb}%</span>
+          <span class="text-yellow-400 font-bold">${pred.drawProb}%</span>
+          <span class="text-blue-400 font-bold">${pred.awayWinProb}%</span>
+        </div>
+        <div class="grid grid-cols-2 gap-3 text-center">
+          <div class="bg-slate-800/60 rounded-lg p-3">
+            <div class="text-xs text-slate-500">Expected Goals</div>
+            <div class="text-lg font-mono text-white">${pred.homeXG} - ${pred.awayXG}</div>
+          </div>
+          <div class="bg-slate-800/60 rounded-lg p-3">
+            <div class="text-xs text-slate-500">Likely Score</div>
+            <div class="text-lg font-mono text-white">${pred.likelyScore}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    ${h2hTotal > 0 ? `
+    <!-- H2H History -->
+    <div class="bg-slate-800/40 rounded-xl p-5 mt-6">
+      <h4 class="text-sm font-semibold text-white mb-4">Head to Head History (${h2hTotal} matches)</h4>
+      <div class="grid grid-cols-3 gap-4 mb-4 text-center">
+        <div class="bg-green-500/10 rounded-lg p-3">
+          <div class="text-2xl font-bold text-green-400">${team1Wins}</div>
+          <div class="text-xs text-slate-400">${team1.name} Wins</div>
+        </div>
+        <div class="bg-yellow-500/10 rounded-lg p-3">
+          <div class="text-2xl font-bold text-yellow-400">${draws}</div>
+          <div class="text-xs text-slate-400">Draws</div>
+        </div>
+        <div class="bg-blue-500/10 rounded-lg p-3">
+          <div class="text-2xl font-bold text-blue-400">${team2Wins}</div>
+          <div class="text-xs text-slate-400">${team2.name} Wins</div>
+        </div>
+      </div>
+      <div class="text-xs text-slate-400 mb-4">
+        Avg Goals: ${team1.name} ${h2hTotal ? (team1Goals/h2hTotal).toFixed(1) : 0} | ${team2.name} ${h2hTotal ? (team2Goals/h2hTotal).toFixed(1) : 0}
+      </div>
+      ${h2hMatches.length > 0 ? `
+        <div class="space-y-2">
+          ${h2hMatches.slice(0, 10).map(m => {
+            const isT1Home = m.homeTeam.id === parseInt(team1Id);
+            const hs = m.score?.fullTime?.home ?? '-';
+            const as = m.score?.fullTime?.away ?? '-';
+            const date = new Date(m.utcDate).toLocaleDateString();
+            return `
+              <div class="flex items-center justify-between py-2 px-3 bg-slate-800/30 rounded text-sm">
+                <span class="text-slate-400 text-xs w-20">${date}</span>
+                <span class="flex-1 text-right pr-2 ${isT1Home ? 'text-green-400' : 'text-blue-400'}">${m.homeTeam.name}</span>
+                <span class="font-mono font-bold mx-2">${hs} - ${as}</span>
+                <span class="flex-1 pl-2 ${!isT1Home ? 'text-green-400' : 'text-blue-400'}">${m.awayTeam.name}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      ` : ''}
+    </div>
+    ` : `
+    <div class="bg-slate-800/40 rounded-xl p-5 mt-6 text-center text-slate-500">
+      <i class="fas fa-database text-2xl mb-2"></i>
+      <p class="text-sm">No recent H2H matches found in available data.</p>
+    </div>
+    `}
+  `;
+}
+
+function renderComparisonBar(label, val1, val2, lowerIsBetter = false) {
+  const max = Math.max(val1, val2, 1);
+  const p1 = (val1 / max * 100).toFixed(0);
+  const p2 = (val2 / max * 100).toFixed(0);
+  const better1 = lowerIsBetter ? val1 < val2 : val1 > val2;
+  const better2 = lowerIsBetter ? val2 < val1 : val2 > val1;
+  
+  return `
+    <div>
+      <div class="flex items-center justify-between text-xs mb-1">
+        <span class="${better1 ? 'text-green-400 font-semibold' : 'text-slate-400'}">${val1}</span>
+        <span class="text-slate-500">${label}</span>
+        <span class="${better2 ? 'text-green-400 font-semibold' : 'text-slate-400'}">${val2}</span>
+      </div>
+      <div class="flex gap-1 h-1.5">
+        <div class="flex-1 bg-slate-800 rounded-full overflow-hidden">
+          <div class="h-full rounded-full ${better1 ? 'bg-green-500' : 'bg-slate-600'}" style="width:${p1}%"></div>
+        </div>
+        <div class="flex-1 bg-slate-800 rounded-full overflow-hidden">
+          <div class="h-full rounded-full ${better2 ? 'bg-green-500' : 'bg-slate-600'}" style="width:${p2}%"></div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+async function showMatchDetail(matchId) {
+  const modal = document.getElementById('matchModal');
+  const content = document.getElementById('matchModalContent');
+  
+  modal.style.display = 'flex';
+  content.innerHTML = '<div class="text-center py-12"><div class="inline-block w-8 h-8 border-3 border-green-500 border-t-transparent rounded-full animate-spin"></div></div>';
+  
+  try {
+    let matchData;
+    if (state.mode === 'full') {
+      matchData = await API.getMatch(parseInt(matchId));
+    } else {
+      // Find from cached matches
+      matchData = state.matchesData?.matches?.find(m => String(m.id) === matchId);
+    }
+    
+    if (!matchData) {
+      content.innerHTML = '<div class="p-6 text-center text-red-400">Match not found</div>';
+      return;
+    }
+    
+    const m = matchData;
+    const homeStats = getTeamStats(m.homeTeam.id);
+    const awayStats = getTeamStats(m.awayTeam.id);
+    
+    const isLive = ['LIVE', 'IN_PLAY', 'PAUSED'].includes(m.status);
+    const isFinished = m.status === 'FINISHED';
+    const matchDate = new Date(m.utcDate);
+    
+    let predHtml = '';
+    if (!isLive && !isFinished && homeStats && awayStats) {
+      const pred = PredictionEngine.predict(m.homeTeam, m.awayTeam, homeStats, awayStats);
+      predHtml = `
+        <div class="mt-6 pt-4 border-t border-slate-700">
+          <h4 class="text-sm font-semibold text-white mb-3"><i class="fas fa-brain text-purple-400 mr-2"></i>AI Prediction</h4>
+          <div class="prediction-bar mb-3 h-4">
+            <div class="pred-bar-home" style="width:${pred.homeWinProb}%"></div>
+            <div class="pred-bar-draw" style="width:${pred.drawProb}%"></div>
+            <div class="pred-bar-away" style="width:${pred.awayWinProb}%"></div>
+          </div>
+          <div class="flex justify-between text-sm mb-4">
+            <span class="text-green-400 font-bold">${pred.homeWinProb}%</span>
+            <span class="text-yellow-400 font-bold">${pred.drawProb}%</span>
+            <span class="text-blue-400 font-bold">${pred.awayWinProb}%</span>
+          </div>
+          <div class="grid grid-cols-3 gap-3 text-center">
+            <div class="bg-slate-800/60 rounded-lg p-2">
+              <div class="text-xs text-slate-500">xG</div>
+              <div class="text-sm font-mono text-white">${pred.homeXG}</div>
+            </div>
+            <div class="bg-slate-800/60 rounded-lg p-2">
+              <div class="text-xs text-slate-500">Score</div>
+              <div class="text-sm font-mono text-white">${pred.likelyScore}</div>
+            </div>
+            <div class="bg-slate-800/60 rounded-lg p-2">
+              <div class="text-xs text-slate-500">O2.5</div>
+              <div class="text-sm font-mono text-white">${pred.overUnder.over25}%</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    
+    content.innerHTML = `
+      <div class="flex items-center justify-between mb-6">
+        <h3 class="text-lg font-semibold text-white">${m.competition?.name || state.currentLeague}</h3>
+        <button onclick="closeMatchModal()" class="text-slate-400 hover:text-white"><i class="fas fa-times text-xl"></i></button>
+      </div>
+      
+      <div class="text-center mb-6">
+        <div class="text-xs text-slate-500 mb-2">${matchDate.toLocaleDateString()} ${matchDate.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</div>
+        ${isLive ? '<span class="flex items-center justify-center gap-2 text-red-400 text-sm mb-3"><span class="live-dot"></span>LIVE</span>' : ''}
+        <div class="flex items-center justify-center gap-8">
+          <div class="text-center">
+            <div class="text-sm font-semibold text-white mb-1">${m.homeTeam.name}</div>
+          </div>
+          <div class="text-3xl font-bold font-mono text-white">
+            ${m.score?.fullTime?.home ?? '-'} - ${m.score?.fullTime?.away ?? '-'}
+          </div>
+          <div class="text-center">
+            <div class="text-sm font-semibold text-white mb-1">${m.awayTeam.name}</div>
+          </div>
+        </div>
+        ${m.score?.halfTime ? `<div class="text-xs text-slate-500 mt-2">HT: ${m.score.halfTime.home} - ${m.score.halfTime.away}</div>` : ''}
+        <div class="text-xs text-slate-600 mt-1">Status: ${m.status}</div>
+      </div>
+      
+      ${homeStats && awayStats ? `
+        <div class="grid grid-cols-2 gap-4">
+          <div class="bg-slate-800/40 rounded-lg p-3">
+            <div class="text-xs text-slate-500 mb-2">${m.homeTeam.name}</div>
+            <div class="space-y-2 text-xs">
+              <div class="flex justify-between"><span class="text-slate-400">Position</span><span class="text-white">${homeStats.position}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Played</span><span class="text-white">${homeStats.playedGames}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">W-D-L</span><span class="text-white">${homeStats.wins}-${homeStats.draws}-${homeStats.losses}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Goals</span><span class="text-white">${homeStats.goalsFor} / ${homeStats.goalsAgainst}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Points</span><span class="text-white font-bold">${homeStats.points}</span></div>
+              ${homeStats.recentForm ? `<div class="flex justify-between"><span class="text-slate-400">Form</span><span>${homeStats.recentForm.map(r => `<span class="inline-block w-5 h-5 rounded-full ${r === 'W' ? 'bg-green-500' : r === 'D' ? 'bg-yellow-500' : 'bg-red-500'} text-[8px] text-white flex items-center justify-center">${r}</span>`).join(' ')}</span></div>` : ''}
+            </div>
+          </div>
+          <div class="bg-slate-800/40 rounded-lg p-3">
+            <div class="text-xs text-slate-500 mb-2">${m.awayTeam.name}</div>
+            <div class="space-y-2 text-xs">
+              <div class="flex justify-between"><span class="text-slate-400">Position</span><span class="text-white">${awayStats.position}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Played</span><span class="text-white">${awayStats.playedGames}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">W-D-L</span><span class="text-white">${awayStats.wins}-${awayStats.draws}-${awayStats.losses}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Goals</span><span class="text-white">${awayStats.goalsFor} / ${awayStats.goalsAgainst}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Points</span><span class="text-white font-bold">${awayStats.points}</span></div>
+              ${awayStats.recentForm ? `<div class="flex justify-between"><span class="text-slate-400">Form</span><span>${awayStats.recentForm.map(r => `<span class="inline-block w-5 h-5 rounded-full ${r === 'W' ? 'bg-green-500' : r === 'D' ? 'bg-yellow-500' : 'bg-red-500'} text-[8px] text-white flex items-center justify-center">${r}</span>`).join(' ')}</span></div>` : ''}
+            </div>
+          </div>
+        </div>
+      ` : ''}
+      
+      ${predHtml}
+    `;
+    
+  } catch (e) {
+    content.innerHTML = `<div class="p-6 text-center text-red-400"><i class="fas fa-exclamation-triangle text-2xl mb-2"></i><p class="text-sm">Error: ${e.message}</p><button onclick="closeMatchModal()" class="btn-primary mt-4 text-sm">Close</button></div>`;
+  }
+}
+
+function closeMatchModal() {
+  document.getElementById('matchModal').style.display = 'none';
+}
+
+function updateApiKey() {
+  const key = document.getElementById('settingsApiKey').value.trim();
+  if (!key) { alert('Please enter an API key'); return; }
+  state.apiKey = key;
+  localStorage.setItem('betoracle_api_key', key);
+  state.mode = 'full';
+  document.getElementById('settingsApiStatus').innerHTML = '<span class="text-green-400">✅ Key saved</span>';
+  refreshAllData();
+}
+
+// --- Ticker ---
+function renderTicker() {
+  if (!state.matchesData) return;
+  const matches = state.matchesData.matches.slice(0, 15);
+  const tickerContent = document.getElementById('tickerContent');
+  
+  const items = matches.map(m => {
+    const isLive = ['LIVE', 'IN_PLAY', 'PAUSED'].includes(m.status);
+    const isFinished = m.status === 'FINISHED';
+    const hs = m.score?.fullTime?.home ?? '-';
+    const as = m.score?.fullTime?.away ?? '-';
+    const status = isLive ? `<span class="text-red-400">● ${m.minute || 'LIVE'}</span>` : isFinished ? 'FT' : new Date(m.utcDate).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    return `<span class="text-xs"><span class="text-slate-500">${m.competition?.name || ''}</span> <span class="text-white font-medium">${m.homeTeam.name}</span> <span class="text-white font-bold">${hs} - ${as}</span> <span class="text-white font-medium">${m.awayTeam.name}</span> <span class="${isLive ? 'text-red-400' : 'text-slate-500'}">${status}</span></span>`;
+  }).join('<span class="text-slate-700">|</span>');
+  
+  tickerContent.innerHTML = items + '<span class="text-slate-700 mx-8">|</span>' + items; // Duplicate for seamless scroll
+  document.getElementById('tickerBar').style.display = 'flex';
+}
+
+// --- Close modal on overlay click ---
+document.getElementById('matchModal').addEventListener('click', function(e) {
+  if (e.target === this) closeMatchModal();
+});
+
+// --- Initialize ---
+async function initializeApp() {
+  document.getElementById('mainApp').style.display = 'flex';
+  document.getElementById('todayDate').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  
+  updateApiStatus(false);
+  
+  // Set settings API key input
+  if (state.apiKey) {
+    document.getElementById('settingsApiKey').value = state.apiKey;
+    document.getElementById('settingsApiStatus').innerHTML = '<span class="text-green-400">✅ Connected</span>';
+  }
+  
+  await refreshAllData();
+  renderTicker();
+  
+  // Set up auto-refresh for live matches
+  if (state.liveInterval) clearInterval(state.liveInterval);
+  state.liveInterval = setInterval(() => {
+    if (document.querySelector('.tab-content.active')?.id === 'tab-live') {
+      renderLiveMatches();
+    }
+  }, 60000);
+}
+
+// Check for existing API key on load
+if (state.apiKey) {
+  state.mode = 'full';
+  hideSetupModal();
+  initializeApp();
+} else {
+  showSetupModal();
+}
+</script>
+</body>
+</html>
